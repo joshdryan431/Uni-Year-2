@@ -1,0 +1,42 @@
+Before you go in
+Start Apache and MySQL in XAMPP, and open http://localhost/library/login.php.
+Re-import schema.sql so the data is fresh (this resets all reservations).
+Have the PDF and the code folder open in case you're asked to show something.
+If you're using a lab computer, copy the library folder into its htdocs and import schema.sql into phpMyAdmin first.
+Test logins: tommy100 / 123456, joecrotty / kj7899, alanjmckenna / t1234s.
+Suggested demo order (about 5 minutes)
+Show the login protection. Go to search.php while logged out and you're sent to login.
+Register a new user. Submit it blank and show the errors. Try a 9-digit mobile, a short password and mismatched passwords. Then register properly. Then try the same username again to show it's rejected.
+Log in with a wrong password, then the right one.
+Search.
+Show all 14 books at 5 per page and click through the pages.
+Search a partial title (cook), a partial author (john), and a category from the dropdown.
+Reserve a book. The success message appears and the book shows "Reserved" with no button.
+My Reservations. Show the book with today's date, then remove it. Go back to Search and show it's available again.
+Log out.
+How it works, by page
+config.php: all settings (database login, page size of 5, 10-digit mobile, 6-character password) are constants here, so nothing is hard-coded elsewhere. It also has db(), which creates one PDO connection, and e(), which escapes output.
+header.php and footer.php: every page includes them, so the menu and footer are identical. The header starts the session and redirects to login unless the page is marked public.
+register.php: it checks that each required field is filled in, then checks the mobile with the pattern /^\d{10}$/ and the password length. It compares the password with its confirmation, and looks up the username in the database to make sure it's unique. The password is stored with password_hash.
+login.php: it finds the user and checks the password. Your sample passwords were plain text, so the first successful login converts them to a hash.
+search.php: it builds the query from whichever boxes are filled in, using LIKE '%text%' for partial matches. The categories dropdown is read from the Categories table.
+reserve.php: it runs a transaction that does the following:
+sets Reserved = 'Y' only where it is currently 'N'
+inserts a row in Reservations with CURDATE()
+if no row was changed, the book was already taken, so it cancels
+reserved.php: it joins Reservations to Books for the logged-in user, paged 5 at a time. Remove deletes only where both ISBN and username match, then sets Reserved back to 'N'.
+logout.php: it clears and destroys the session.
+Likely questions and answers
+How does pagination work? It counts the total results with COUNT(*) and divides by 5 to get the number of pages. Each page uses LIMIT 5 OFFSET (page-1)*5. The search terms stay in the page links.
+What stops two people reserving the same book? The reserve query only updates a book if it is still 'N', inside a transaction. The second person's update changes zero rows, so they get an error. ISBN is also the primary key in Reservations.
+How do you prevent SQL injection? I use prepared statements with bound parameters everywhere, never user text inside the SQL.
+What stops XSS? Everything printed to the page goes through e(), which uses htmlspecialchars.
+Why are passwords hashed? So that plain passwords are never stored. password_hash and password_verify handle it safely.
+How does the system know a book is reserved? The Reserved flag marks it, and the Reservations table records who reserved it and when.
+Where's the error checking? Form validation on every form, database errors caught with try/catch, bad page numbers corrected, and "no results" messages.
+Why redirect after reserving? It stops the action repeating if the page is refreshed. The page redirects after saving, so a refresh just reloads the list.
+Talking about the AI
+
+Be honest and specific. A sample answer: "I used Claude to help build the first version of the pages and to improve the design: the colour scheme, forms, buttons, messages and layout. I also used it to add comments and tidy the code, and to review security. I tested everything myself and changed the database to match the assignment's tables."
+
+Then say what you checked or changed yourself, for example fixing the database to match your lecturer's version, the wording of the error messages, and testing each feature.
